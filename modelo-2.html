@@ -217,14 +217,17 @@ footer{color:var(--muted);font-size:14px}
   <div class="scroll"><table>
     <thead><tr><th>Turno</th><th>Quem</th><th>Entrada</th><th>Almoço</th><th>Saída</th><th>Horas/dia</th></tr></thead>
     <tbody>
-      <tr><td><b>Turno 07h</b></td><td>Duplas A e C (Santos Dumont: A)</td><td class="num">07:00</td><td class="num">11:30–13:00</td><td class="num">16:54</td><td class="num">8h24</td></tr>
-      <tr><td><b>Turno 08h</b></td><td>Duplas B e D (Santos Dumont: B)</td><td class="num">08:00</td><td class="num">12:00–13:30</td><td class="num">17:54</td><td class="num">8h24</td></tr>
+      <tr><td><b>Turno 07h</b></td><td>Dupla de sobreaviso da semana e dupla do próximo sobreaviso (Santos Dumont: Dupla A, fixo)</td><td class="num">07:00</td><td class="num">11:30–13:00</td><td class="num">16:54</td><td class="num">8h24</td></tr>
+      <tr><td><b>Turno 08h</b></td><td>As outras duas duplas (Santos Dumont: Dupla B, fixo)</td><td class="num">08:00</td><td class="num">12:00–13:30</td><td class="num">17:54</td><td class="num">8h24</td></tr>
       <tr><td><b>Sábado</b></td><td>Dupla de sábado</td><td class="num">07:00</td><td class="num">11:30–13:00</td><td class="num">16:54</td><td class="num">8h24</td></tr>
       <tr><td><b>Backups</b></td><td>Seg a sex</td><td class="num">07:00</td><td class="num">11:30–13:00</td><td class="num">16:54</td><td class="num">8h24</td></tr>
       <tr><td><b>Gerentes</b></td><td>Seg a sex</td><td class="num">08:00</td><td class="num">12:00–13:30</td><td class="num">17:54</td><td class="num">8h24</td></tr>
       <tr><td><b>Coordenadores e auxiliares</b></td><td>Folgas alternadas por semana: um dia no meio da semana + domingo, ou sábado + domingo (ver item 6)</td><td class="num">07:00</td><td class="num">11:30–13:00</td><td class="num">16:54</td><td class="num">8h24</td></tr>
     </tbody>
   </table></div>
+  <h3>Rodízio do horário · Barbacena e São João</h3>
+  <p class="cal-note">O horário de entrada muda toda semana. Começam às 07h a dupla de sobreaviso da semana e a dupla que pega o sobreaviso na semana seguinte; as outras duas começam às 08h. O ciclo se repete a cada 4 semanas. Santos Dumont continua com horário fixo.</p>
+  <div class="scroll"><table id="turnos"></table></div>
 </section>
 
 <section>
@@ -519,9 +522,13 @@ footer{color:var(--muted);font-size:14px}
     }
     return {staff:staff,folga:folga,sb:sb,sun:dow===0,hl:hl};
   }
-  function shift(i,dow){
-    if(dow===6)return '07:00–16:54 · almoço 11:30–13:00';
-    return i%2===0?'07:00–16:54 · almoço 11:30–13:00':'08:00–17:54 · almoço 12:00–13:30';
+  function early(b,i,d){
+    if(b.n<4)return i%2===0;
+    var w=weekIdx(d);return i===mod(w,b.n)||i===mod(w+1,b.n);
+  }
+  function shift(b,i,d){
+    if(d.getDay()===6||early(b,i,d))return H07;
+    return H08;
   }
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
@@ -572,7 +579,7 @@ footer{color:var(--muted);font-size:14px}
     bases().forEach(function(b){
       var x=info(b,d);
       s+='<div class="tb"><strong>'+b.name+'</strong>';
-      if(x.work.length){s+='<div class="k">Trabalhando ('+x.work.length+')</div><ul>'+x.work.map(function(i){return '<li>'+esc(nm(b,i))+' <span class="k">'+shift(i,dow)+'</span></li>'}).join('')+'</ul>'}
+      if(x.work.length){s+='<div class="k">Trabalhando ('+x.work.length+')</div><ul>'+x.work.map(function(i){return '<li>'+esc(nm(b,i))+' <span class="k">'+shift(b,i,d)+'</span></li>'}).join('')+'</ul>'}
       else s+='<div class="k">Nenhuma dupla trabalhando</div>';
       if(x.backups)s+='<div class="k">+ '+x.backups+' backup'+(x.backups>1?'s':'')+' · 07:00–16:54 · almoço 11:30–13:00</div>';
       if(x.off.length&&dow>=1&&dow<=6)s+='<div class="k">Folga: '+x.off.map(function(i){return esc(nm(b,i))}).join(', ')+'</div>';
@@ -709,7 +716,24 @@ footer{color:var(--muted);font-size:14px}
     document.getElementById('mgmt'+n).innerHTML=mh+'</tbody>';
   });
 
-  function renderAll(){renderCal();renderRot()}
+  function renderTurnos(){
+    var rb=BASES.filter(function(b){return b.n===4});
+    var h='<thead><tr><th>Semana</th>'+rb.map(function(b){return '<th>'+b.name+' · 07:00–16:54<br><small>almoço 11:30–13:00</small></th><th>'+b.name+' · 08:00–17:54<br><small>almoço 12:00–13:30</small></th>'}).join('')+'</tr></thead><tbody>';
+    for(var w=0;w<4;w++){
+      var mon=new Date(REF.getFullYear(),REF.getMonth(),REF.getDate()+7*w);
+      h+='<tr><td class="num">'+String(mon.getDate()).padStart(2,'0')+'/'+String(mon.getMonth()+1).padStart(2,'0')+'</td>';
+      rb.forEach(function(b){
+        var e=[],l=[];
+        for(var i=0;i<b.n;i++)(early(b,i,mon)?e:l).push(i);
+        e.sort(function(x,y){return x===mod(w,b.n)?-1:y===mod(w,b.n)?1:0});
+        h+='<td>'+e.map(function(i){return esc(nm(b,i))+(i===mod(w,b.n)?' <span class="k">(sobreaviso)</span>':' <span class="k">(próximo)</span>')}).join('<br>')+'</td><td>'+l.map(function(i){return esc(nm(b,i))}).join('<br>')+'</td>';
+      });
+      h+='</tr>';
+    }
+    h+='<tr><td colspan="'+(1+2*rb.length)+'" class="k">Depois da 4ª semana o ciclo recomeça.</td></tr></tbody>';
+    document.getElementById('turnos').innerHTML=h;
+  }
+  function renderAll(){renderCal();renderRot();renderTurnos()}
   renderBases();renderCov();renderAll();
 })();
 </script>
